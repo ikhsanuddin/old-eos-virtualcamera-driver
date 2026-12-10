@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+<!--
+  Control panel (WinUI 3, C++/WinRT), unpackaged and self-contained, so it runs without installing the
+  Windows App SDK runtime. build.ps1 downloads the NuGet packages listed in packages.config into
+  out\packages and builds this with MSBuild.
+
+  Works with the Visual Studio Build Tools (C++ workload only): the C++ XAML compiler integration that the full
+  Visual Studio WinUI workload adds is wired up by hand at the end of this file.
+-->
+  <PropertyGroup>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\'))</RepoRoot>
+    <PkgDir Condition="'$(PkgDir)' == ''">$(RepoRoot)out\packages\</PkgDir>
+    <CppWinRTDir>$(PkgDir)Microsoft.Windows.CppWinRT.3.1.261203.4\</CppWinRTDir>
+    <SdkBuildToolsDir>$(PkgDir)Microsoft.Windows.SDK.BuildTools.10.0.26100.4654\</SdkBuildToolsDir>
+    <MsixToolsDir>$(PkgDir)Microsoft.Windows.SDK.BuildTools.MSIX.1.7.251221100\</MsixToolsDir>
+    <WasdkBase>$(PkgDir)Microsoft.WindowsAppSDK.Base.2.7.2\</WasdkBase>
+    <WasdkFoundation>$(PkgDir)Microsoft.WindowsAppSDK.Foundation.2.7.2\</WasdkFoundation>
+    <WasdkIx>$(PkgDir)Microsoft.WindowsAppSDK.InteractiveExperiences.2.7.2\</WasdkIx>
+    <WasdkWinUI>$(PkgDir)Microsoft.WindowsAppSDK.WinUI.2.7.2\</WasdkWinUI>
+    <WebView2Dir>$(PkgDir)Microsoft.Web.WebView2.1.0.3719.77\</WebView2Dir>
+  </PropertyGroup>
+  <Import Project="$(CppWinRTDir)build\native\Microsoft.Windows.CppWinRT.props" />
+  <Import Project="$(SdkBuildToolsDir)build\Microsoft.Windows.SDK.BuildTools.props" />
+  <Import Project="$(MsixToolsDir)build\Microsoft.Windows.SDK.BuildTools.MSIX.props" Condition="Exists('$(MsixToolsDir)build\Microsoft.Windows.SDK.BuildTools.MSIX.props')" />
+  <Import Project="$(WasdkBase)build\native\Microsoft.WindowsAppSDK.Base.props" />
+  <Import Project="$(WasdkFoundation)build\native\Microsoft.WindowsAppSDK.Foundation.props" />
+  <Import Project="$(WasdkIx)build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props" Condition="Exists('$(WasdkIx)build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.props')" />
+  <Import Project="$(WasdkWinUI)build\native\Microsoft.WindowsAppSDK.WinUI.props" />
+  <PropertyGroup Label="Globals">
+    <CppWinRTOptimized>true</CppWinRTOptimized>
+    <CppWinRTRootNamespaceAutoMerge>true</CppWinRTRootNamespaceAutoMerge>
+    <MinimalCoreWin>true</MinimalCoreWin>
+    <ProjectGuid>{5B0E6E2C-3F4A-4E43-9C7B-6A1D2E9F4C10}</ProjectGuid>
+    <ProjectName>CanonOldEosCameraPanel</ProjectName>
+    <RootNamespace>EosPanel</RootNamespace>
+    <TargetName>CanonOldEosCameraPanel</TargetName>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <MinimumVisualStudioVersion>17.0</MinimumVisualStudioVersion>
+    <AppContainerApplication>false</AppContainerApplication>
+    <AppxPackage>false</AppxPackage>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.22621.0</WindowsTargetPlatformMinVersion>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <WindowsAppSDKVerifyTransitiveDependencies>false</WindowsAppSDKVerifyTransitiveDependencies>
+    <WebView2UseWinRT>true</WebView2UseWinRT>
+    <WebView2LoaderPreference>None</WebView2LoaderPreference>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <DesktopCompatible>true</DesktopCompatible>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <PanelBuildDir Condition="'$(PanelBuildDir)' == ''">$(RepoRoot)out\panel-$(Configuration)\</PanelBuildDir>
+    <_PanelDir>$([MSBuild]::EnsureTrailingSlash('$(PanelBuildDir)'))</_PanelDir>
+    <OutDir>$(_PanelDir)bin\</OutDir>
+    <IntDir>$(_PanelDir)obj\</IntDir>
+    <GeneratedFilesDir>$(IntDir)Generated Files\</GeneratedFilesDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderOutputFile>$(IntDir)pch.pch</PrecompiledHeaderOutputFile>
+      <WarningLevel>Level4</WarningLevel>
+      <AdditionalOptions>%(AdditionalOptions) /bigobj /utf-8</AdditionalOptions>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(IntDir);$(MSBuildThisFileDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <RuntimeLibrary Condition="'$(Configuration)' == 'Release'">MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(Configuration)' == 'Debug'">MultiThreadedDebug</RuntimeLibrary>
+      <PreprocessorDefinitions>DISABLE_XAML_GENERATED_MAIN;UNICODE;_UNICODE;NOMINMAX;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)' == 'Release'">NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(Configuration)' == 'Debug'">_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <Optimization Condition="'$(Configuration)' == 'Release'">MaxSpeed</Optimization>
+      <Optimization Condition="'$(Configuration)' == 'Debug'">Disabled</Optimization>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <Manifest Include="app.manifest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="pch.h" />
+    <ClInclude Include="App.xaml.h"><DependentUpon>App.xaml</DependentUpon></ClInclude>
+    <ClInclude Include="MainWindow.xaml.h"><DependentUpon>MainWindow.xaml</DependentUpon></ClInclude>
+    <ClInclude Include="TrayLink.h" />
+    <ClInclude Include="WrapPanel.h" />
+    <ClInclude Include="..\common\PanelIpc.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ApplicationDefinition Include="App.xaml" />
+    <Page Include="MainWindow.xaml" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="pch.cpp"><PrecompiledHeader>Create</PrecompiledHeader></ClCompile>
+    <ClCompile Include="App.xaml.cpp"><DependentUpon>App.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="MainWindow.xaml.cpp"><DependentUpon>MainWindow.xaml</DependentUpon></ClCompile>
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="TrayLink.cpp" />
+    <ClCompile Include="WrapPanel.cpp" />
+    <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <Midl Include="MainWindow.idl"><SubType>Code</SubType><DependentUpon>MainWindow.xaml</DependentUpon></Midl>
+    <Midl Include="WrapPanel.idl" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Panel.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="$(WasdkBase)build\native\Microsoft.WindowsAppSDK.Base.targets" />
+    <Import Project="$(WasdkFoundation)build\native\Microsoft.WindowsAppSDK.Foundation.targets" />
+    <Import Project="$(WasdkIx)build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets" Condition="Exists('$(WasdkIx)build\native\Microsoft.WindowsAppSDK.InteractiveExperiences.targets')" />
+    <Import Project="$(WasdkWinUI)build\native\Microsoft.WindowsAppSDK.WinUI.targets" />
+    <Import Project="$(WebView2Dir)build\native\Microsoft.Web.WebView2.targets" />
+    <Import Project="$(MsixToolsDir)build\Microsoft.Windows.SDK.BuildTools.MSIX.targets" Condition="Exists('$(MsixToolsDir)build\Microsoft.Windows.SDK.BuildTools.MSIX.targets')" />
+    <Import Project="$(SdkBuildToolsDir)build\Microsoft.Windows.SDK.BuildTools.targets" />
+    <Import Project="$(CppWinRTDir)build\native\Microsoft.Windows.CppWinRT.targets" />
+  </ImportGroup>
+  <!-- Build Tools has no C++ XAML integration (it ships with the VS UWP/WinUI workload), so hook the two XAML compiler
+       passes in here: pass 1 before MIDL, pass 2 after C++/WinRT made the projection headers. -->
+  <PropertyGroup>
+    <XamlLanguage>CppWinRT</XamlLanguage>
+    <BeforeMidlCompileTargets>MarkupCompilePass1;$(BeforeMidlCompileTargets)</BeforeMidlCompileTargets>
+    <BeforeClCompileTargets>$(BeforeClCompileTargets);MarkupCompilePass2</BeforeClCompileTargets>
+    <MarkupCompilePass1DependsOn>ResolveAssemblyReferences;$(MarkupCompilePass1DependsOn)</MarkupCompilePass1DependsOn>
+    <MarkupCompilePass2DependsOn>PanelXamlWinMDReferences;$(MarkupCompilePass2DependsOn)</MarkupCompilePass2DependsOn>
+  </PropertyGroup>
+  <!-- Pass 2 reads the winmds from WinMDReferenceToCompile, an item the VS C++ XAML targets normally fill. -->
+  <Target Name="PanelXamlWinMDReferences" DependsOnTargets="GetCppWinRTDirectWinMDReferences;GetCppWinRTPlatformWinMDReferences">
+    <ItemGroup>
+      <WinMDReferenceToCompile Include="@(CppWinRTDirectWinMDReferences);@(CppWinRTPlatformWinMDReferences)" />
+    </ItemGroup>
+  </Target>
+  <!-- ...and compile the C++ that pass 2 and C++/WinRT generate. They're tagged CompilerIteration=XamlGenerated for a
+       second compile step the VS XAML targets would run; clear the tag so the normal ClCompile picks them up.
+       Runs before the Windows App SDK adds its defines to every ClCompile item, so these get them too. -->
+  <Target Name="PanelCompileXamlGenerated" BeforeTargets="WindowsAppSDKSelfContainedCompileTimeConstants;ClCompile">
+    <ItemGroup>
+      <ClCompile Remove="$(IntDir)*.g.cpp" />
+      <ClCompile Include="$(IntDir)*.g.cpp" />
+      <ClCompile Condition="'%(ClCompile.CompilerIteration)' == 'XamlGenerated'">
+        <CompilerIteration></CompilerIteration>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
+  <!-- The MSIX PRI targets want the compiled XAML (.xbf) handed to them through this target. Visual Studio defines it
+       for C++ projects; this is the same as the one the WinUI package ships for .NET. -->
+  <!-- The title bar icon (ms-appx:///Assets/AppIcon.png resolves to the exe's folder for an unpackaged app). -->
+  <Target Name="PanelCopyAssets" AfterTargets="Build">
+    <Copy SourceFiles="$(RepoRoot)assets\icon\msix\Square44x44Logo.targetsize-256_altform-unplated.png"
+          DestinationFiles="$(OutDir)Assets\AppIcon.png" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="AddProcessedXamlFilesToCopyLocal" Condition="'$(AppxPackage)' != 'true'" DependsOnTargets="ContentFilesProjectOutputGroup;Prep_ComputeProcessXamlFiles">
+    <ItemGroup>
+      <_ProcessedXamlFilesToCopyLocal Include="@(GeneratedXamlSrc->'%(FullPath)')" />
+    </ItemGroup>
+    <AssignTargetPath Files="@(_ProcessedXamlFilesToCopyLocal)" RootFolder="$(XamlGeneratedOutputPath)">
+      <Output TaskParameter="AssignedFiles" ItemName="_ProcessedXamlFilesToCopyLocalWithTargetPath" />
+    </AssignTargetPath>
+    <ItemGroup>
+      <_AllChildProjectItemsWithTargetPath Include="@(_ProcessedXamlFilesToCopyLocalWithTargetPath)" Condition="'%(Extension)' != '.xbf' OR ('%(Extension)' == '.xbf' AND '$(_SupportXbfAsEmbedFileResources)' != 'true')">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      </_AllChildProjectItemsWithTargetPath>
+    </ItemGroup>
+  </Target>
+</Project>

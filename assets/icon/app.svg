@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="b0" gradientUnits="userSpaceOnUse" x1="178.2" y1="41.0" x2="157.4" y2="106.6"><stop offset="0" stop-color="#2798f3"/><stop offset="1" stop-color="#0e67b7"/></linearGradient><linearGradient id="b1" gradientUnits="userSpaceOnUse" x1="228.5" y1="128.0" x2="161.2" y2="142.8"><stop offset="0" stop-color="#0e67b8"/><stop offset="1" stop-color="#0a4d9a"/></linearGradient><linearGradient id="b2" gradientUnits="userSpaceOnUse" x1="178.2" y1="215.0" x2="131.8" y2="164.2"><stop offset="0" stop-color="#0d5eae"/><stop offset="1" stop-color="#094692"/></linearGradient><linearGradient id="b3" gradientUnits="userSpaceOnUse" x1="77.8" y1="215.0" x2="98.6" y2="149.4"><stop offset="0" stop-color="#187cd1"/><stop offset="1" stop-color="#0c59a8"/></linearGradient><linearGradient id="b4" gradientUnits="userSpaceOnUse" x1="27.5" y1="128.0" x2="94.8" y2="113.2"><stop offset="0" stop-color="#5ac2fb"/><stop offset="1" stop-color="#1576ca"/></linearGradient><linearGradient id="b5" gradientUnits="userSpaceOnUse" x1="77.8" y1="41.0" x2="124.2" y2="91.8"><stop offset="0" stop-color="#79dbff"/><stop offset="1" stop-color="#1b81d7"/></linearGradient>
+    <clipPath id="hex"><path d="M112.41,21.00 Q128.00,12.00 143.59,21.00 L212.87,61.00 Q228.46,70.00 228.46,88.00 L228.46,168.00 Q228.46,186.00 212.87,195.00 L143.59,235.00 Q128.00,244.00 112.41,235.00 L43.13,195.00 Q27.54,186.00 27.54,168.00 L27.54,88.00 Q27.54,70.00 43.13,61.00 Z"/></clipPath>
+    <radialGradient id="glass" cx="42%" cy="38%" r="70%">
+      <stop offset="0" stop-color="#1c3f78"/><stop offset=".6" stop-color="#081a3a"/><stop offset="1" stop-color="#030a18"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".75"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#06325f" flood-opacity=".35"/>
+    </filter>
+  </defs>
+  <g filter="url(#shadow)">
+    <g clip-path="url(#hex)">
+      <path d="M128.00,12.00 L228.46,70.00 L169.77,123.61 L145.08,89.63 Z" fill="url(#b0)"/><path d="M228.46,70.00 L228.46,186.00 L152.69,161.98 L169.77,123.61 Z" fill="url(#b1)"/><path d="M228.46,186.00 L128.00,244.00 L110.92,166.37 L152.69,161.98 Z" fill="url(#b2)"/><path d="M128.00,244.00 L27.54,186.00 L86.23,132.39 L110.92,166.37 Z" fill="url(#b3)"/><path d="M27.54,186.00 L27.54,70.00 L103.31,94.02 L86.23,132.39 Z" fill="url(#b4)"/><path d="M27.54,70.00 L128.00,12.00 L145.08,89.63 L103.31,94.02 Z" fill="url(#b5)"/>
+      <path d="M128.00,12.00 L145.08,89.63" stroke="#d6f4ff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><path d="M228.46,70.00 L169.77,123.61" stroke="#d6f4ff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><path d="M228.46,186.00 L152.69,161.98" stroke="#d6f4ff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><path d="M128.00,244.00 L110.92,166.37" stroke="#d6f4ff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><path d="M27.54,186.00 L86.23,132.39" stroke="#d6f4ff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/><path d="M27.54,70.00 L103.31,94.02" stroke="#d6f4ff" stroke-opacity=".55" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M145.08,89.63 L169.77,123.61 L152.69,161.98 L110.92,166.37 L86.23,132.39 L103.31,94.02 Z" fill="url(#glass)" stroke="#02142e" stroke-opacity=".6" stroke-width="2"/>
+      <ellipse cx="118" cy="116" rx="9" ry="5.5" fill="#bfefff" fill-opacity=".75" transform="rotate(-35 118 116)"/>
+      <circle cx="139" cy="138" r="3" fill="#7fdcff" fill-opacity=".5"/>
+    </g>
+    <path d="M112.41,21.00 Q128.00,12.00 143.59,21.00 L212.87,61.00 Q228.46,70.00 228.46,88.00 L228.46,168.00 Q228.46,186.00 212.87,195.00 L143.59,235.00 Q128.00,244.00 112.41,235.00 L43.13,195.00 Q27.54,186.00 27.54,168.00 L27.54,88.00 Q27.54,70.00 43.13,61.00 Z" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  </g>
+</svg>

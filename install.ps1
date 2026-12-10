@@ -1,5 +1,5 @@
 # Installs (or with -Uninstall removes) Canon Old EOS Camera Driver straight from a build. Run from an elevated PowerShell.
-#   - copies the app and the virtual-camera media source to C:\Program Files\Canon Old EOS Camera Driver
+#   - copies the app, the control panel and the virtual-camera media source to C:\Program Files\Canon Old EOS Camera Driver
 #   - registers the media source COM class in HKLM (Frame Server loads it as LocalService)
 #   - creates C:\ProgramData\Canon Old EOS Camera Driver\logs (writable by LocalService and users)
 #   - adds the app to the current user's startup (HKCU Run)
@@ -24,7 +24,7 @@ $logs = Join-Path $env:ProgramData "$appName\logs"
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 function Stop-App {
-    $p = Get-Process CanonOldEosCamera -ErrorAction SilentlyContinue
+    $p = Get-Process CanonOldEosCamera, CanonOldEosCameraPanel -ErrorAction SilentlyContinue
     if ($p) {
         $p | Stop-Process -Force
         Start-Sleep -Milliseconds 800
@@ -58,8 +58,8 @@ if ($Uninstall) {
     return
 }
 
-foreach ($f in 'CanonOldEosCamera.exe', 'CanonOldEosCameraSource.dll') {
-    if (-not (Test-Path (Join-Path $src $f))) { throw "Missing $f in $src - run build.ps1 first." }
+foreach ($f in 'CanonOldEosCamera.exe', 'CanonOldEosCameraSource.dll', 'panel\CanonOldEosCameraPanel.exe') {
+    if (-not (Test-Path (Join-Path $src $f))) { throw "Missing $f in $src. Run build.ps1 first." }
 }
 
 New-Item -ItemType Directory -Force $dest | Out-Null
@@ -81,6 +81,10 @@ try {
         if (Test-Path $from) { Copy-Item $from $dest -Force }
     }
 }
+
+# The control panel folder is replaced as a whole.
+robocopy (Join-Path $src 'panel') (Join-Path $dest 'panel') /MIR /NJH /NJS /NFL /NDL /NP | Out-Null
+if ($LASTEXITCODE -ge 8) { throw "Copying the control panel failed ($LASTEXITCODE)" }
 
 $code = Invoke-Regsvr "/s `"$dll`""
 if ($code -ne 0) { throw "regsvr32 failed with exit code $code" }

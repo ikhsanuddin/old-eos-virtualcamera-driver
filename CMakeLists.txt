@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(CanonOldEosCamera LANGUAGES CXX)
+project(CanonOldEosCamera LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,6 +23,11 @@ target_link_libraries(eosptp PUBLIC PortableDeviceGuids ole32 oleaut32)
 # Low-level PTP test against the camera
 add_executable(ptptest tools/ptptest/main.cpp)
 target_link_libraries(ptptest PRIVATE eosptp)
+
+# Stand-in for the tray app with made-up camera data, for working on the control panel without a camera
+add_executable(panelsim tools/panelsim/main.cpp)
+target_include_directories(panelsim PRIVATE src)
+target_link_libraries(panelsim PRIVATE windowscodecs ole32 user32)
 
 # Virtual-camera client test (opens the webcam like any app)
 add_executable(vcamtest tools/vcamtest/main.cpp)

@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Control panel. The hero (status, live view, camera commands) and the settings cards are arranged in code
+    (MainWindow.xaml.cpp, UpdateLayoutMode) so the window works at any size: side by side when it's wide,
+    stacked when it's narrow or portrait, with as many card columns as fit.
+-->
+<Window
+    x:Class="EosPanel.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:EosPanel"
+    Title="Canon Old EOS Camera Driver">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="Root" SizeChanged="OnRootSizeChanged">
+        <Grid.Resources>
+            <Style x:Key="CardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{StaticResource OverlayCornerRadius}" />
+                <Setter Property="Padding" Value="16,14,16,16" />
+            </Style>
+            <Style x:Key="CardTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyStrongTextBlockStyle}" />
+            <Style x:Key="LabelTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <Style x:Key="ValueTextStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+                <Setter Property="TextAlignment" Value="Right" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="IsTextSelectionEnabled" Value="True" />
+            </Style>
+            <Style x:Key="NoteTextStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="GroupLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Margin" Value="0,0,4,0" />
+            </Style>
+            <Style x:Key="StepButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Padding" Value="8,7" />
+                <Setter Property="MinWidth" Value="40" />
+            </Style>
+            <Style x:Key="MagnifyButtonStyle" TargetType="ToggleButton" BasedOn="{StaticResource DefaultToggleButtonStyle}">
+                <Setter Property="Padding" Value="10,5" />
+                <Setter Property="MinWidth" Value="46" />
+            </Style>
+            <Style x:Key="ChevronStyle" TargetType="FontIcon">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Margin" Value="-2,0" />
+            </Style>
+        </Grid.Resources>
+
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TitleBar x:Name="AppTitleBar" Title="Canon Old EOS Camera Driver" Subtitle="Control panel" />
+
+        <Grid x:Name="Body" Grid.Row="1">
+            <Grid x:Name="Hero" VerticalAlignment="Top" RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <InfoBar x:Name="Status" IsOpen="True" IsClosable="False" Severity="Informational"
+                         Title="Looking for the camera app" />
+
+                <Border x:Name="PreviewFrame" Grid.Row="1" HorizontalAlignment="Center"
+                        Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                        CornerRadius="{StaticResource OverlayCornerRadius}"
+                        Tapped="OnPreviewTapped"
+                        ToolTipService.ToolTip="Click the picture to autofocus"
+                        AutomationProperties.Name="Live view. Click to autofocus.">
+                    <Grid>
+                        <Image x:Name="Preview" Stretch="Uniform" />
+                        <StackPanel x:Name="Placeholder" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Margin="16" Spacing="8">
+                            <FontIcon Glyph="&#xE8B8;" FontSize="36" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <TextBlock x:Name="PlaceholderText" TextAlignment="Center" TextWrapping="Wrap"
+                                       Style="{StaticResource LabelTextStyle}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <local:WrapPanel x:Name="Commands" Grid.Row="2">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="TakePhotoButton" Style="{StaticResource AccentButtonStyle}" Click="OnTakePhoto"
+                                AutomationProperties.Name="Take photo"
+                                ToolTipService.ToolTip="Fire the shutter. The photo is saved to your Pictures folder.">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE722;" FontSize="16" />
+                                <TextBlock Text="Take photo" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="AutofocusButton" Click="OnAutofocus" AutomationProperties.Name="Autofocus"
+                                ToolTipService.ToolTip="Focus on the middle of the picture">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8B3;" FontSize="16" />
+                                <TextBlock Text="Autofocus" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel x:Name="FocusGroup" Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="Near" Style="{StaticResource GroupLabelStyle}" />
+                        <Button Style="{StaticResource StepButtonStyle}" Tag="-3" Click="OnFocusStep"
+                                ToolTipService.ToolTip="Focus nearer, big step" AutomationProperties.Name="Focus nearer, big step">
+                            <StackPanel Orientation="Horizontal">
+                                <FontIcon Glyph="&#xE76B;" Style="{StaticResource ChevronStyle}" />
+                                <FontIcon Glyph="&#xE76B;" Style="{StaticResource ChevronStyle}" />
+                                <FontIcon Glyph="&#xE76B;" Style="{StaticResource ChevronStyle}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource StepButtonStyle}" Tag="-2" Click="OnFocusStep"
+                                ToolTipService.ToolTip="Focus nearer, medium step" AutomationProperties.Name="Focus nearer, medium step">
+                            <StackPanel Orientation="Horizontal">
+                                <FontIcon Glyph="&#xE76B;" Style="{StaticResource ChevronStyle}" />
+                                <FontIcon Glyph="&#xE76B;" Style="{StaticResource ChevronStyle}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource StepButtonStyle}" Tag="-1" Click="OnFocusStep"
+                                ToolTipService.ToolTip="Focus nearer, small step" AutomationProperties.Name="Focus nearer, small step">
+                            <FontIcon Glyph="&#xE76B;" Style="{StaticResource ChevronStyle}" />
+                        </Button>
+                        <Button Style="{StaticResource StepButtonStyle}" Tag="1" Click="OnFocusStep"
+                                ToolTipService.ToolTip="Focus farther, small step" AutomationProperties.Name="Focus farther, small step">
+                            <FontIcon Glyph="&#xE76C;" Style="{StaticResource ChevronStyle}" />
+                        </Button>
+                        <Button Style="{StaticResource StepButtonStyle}" Tag="2" Click="OnFocusStep"
+                                ToolTipService.ToolTip="Focus farther, medium step" AutomationProperties.Name="Focus farther, medium step">
+                            <StackPanel Orientation="Horizontal">
+                                <FontIcon Glyph="&#xE76C;" Style="{StaticResource ChevronStyle}" />
+                                <FontIcon Glyph="&#xE76C;" Style="{StaticResource ChevronStyle}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource StepButtonStyle}" Tag="3" Click="OnFocusStep"
+                                ToolTipService.ToolTip="Focus farther, big step" AutomationProperties.Name="Focus farther, big step">
+                            <StackPanel Orientation="Horizontal">
+                                <FontIcon Glyph="&#xE76C;" Style="{StaticResource ChevronStyle}" />
+                                <FontIcon Glyph="&#xE76C;" Style="{StaticResource ChevronStyle}" />
+                                <FontIcon Glyph="&#xE76C;" Style="{StaticResource ChevronStyle}" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Text="Far" Style="{StaticResource GroupLabelStyle}" Margin="4,0,0,0" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="MagnifyGroup" Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="Magnify" Style="{StaticResource GroupLabelStyle}" />
+                        <ToggleButton x:Name="Magnify1" Style="{StaticResource MagnifyButtonStyle}" Content="1x" Tag="1"
+                                      IsChecked="True" Click="OnMagnify" AutomationProperties.Name="Magnify 1x"
+                                      ToolTipService.ToolTip="Whole picture" />
+                        <ToggleButton x:Name="Magnify5" Style="{StaticResource MagnifyButtonStyle}" Content="5x" Tag="5"
+                                      Click="OnMagnify" AutomationProperties.Name="Magnify 5x"
+                                      ToolTipService.ToolTip="Zoom in 5x on the camera to check focus" />
+                        <ToggleButton x:Name="Magnify10" Style="{StaticResource MagnifyButtonStyle}" Content="10x" Tag="10"
+                                      Click="OnMagnify" AutomationProperties.Name="Magnify 10x"
+                                      ToolTipService.ToolTip="Zoom in 10x on the camera to check focus" />
+                    </StackPanel>
+
+                    <Button x:Name="FlashButton" Click="OnFlash" AutomationProperties.Name="Pop-up flash"
+                            ToolTipService.ToolTip="Pop up the built-in flash">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE945;" FontSize="16" />
+                            <TextBlock Text="Pop-up flash" />
+                        </StackPanel>
+                    </Button>
+                </local:WrapPanel>
+            </Grid>
+
+            <ScrollViewer x:Name="PaneScroll" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="PaneStack" Spacing="12">
+                    <Grid x:Name="CardGrid" ColumnSpacing="12" HorizontalAlignment="Left" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Window>

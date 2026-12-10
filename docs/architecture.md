@@ -14,9 +14,33 @@ user) and removes it again on disconnect. Live view only runs while a client is 
 reports through shared memory. The 550D sends live view as 1056x704 JPEGs. The app decodes them with WIC, crops and
 scales them to the size the client asked for, and writes NV12 into shared memory.
 
-The app also carries out control requests, both from the media source and from its own control panel. The panel
-lists every property the camera reports, with the allowed values from `AvailListChanged`. It also has AF, manual
-focus steps, live view magnification and a shutter button.
+The app also carries out control requests, both from the media source and from the control panel.
+
+## Control panel (CanonOldEosCameraPanel.exe)
+
+A WinUI 3 app in C++/WinRT, unpackaged and self-contained (it ships its own Windows App SDK runtime in the `panel`
+folder). It's a separate process because the WinUI runtime costs around 135 MB of memory, and the tray app runs all
+day. The panel only runs while its window is open.
+
+The tray app creates `Local\CanonOldEosCamera.Panel.v1` at startup, guarded by the mutex
+`Local\CanonOldEosCamera.Panel.Lock.v1` (see `src/common/PanelIpc.h`). A header holds the tray app's PID and window,
+the connected panel's window and two sequence numbers. After it comes the snapshot (camera state, every property with
+its label and the values the camera currently allows, the image controls) and then the latest live view frame as
+BGRA. The panel polls the sequence numbers every 33 ms. Commands go the other way as `WM_COPYDATA` to the tray app's
+window: Hello and Bye, autofocus, focus steps, take photo, flash, magnify, set property, set image control and reset.
+
+Live view runs while a panel is connected, as it does while a webcam client streams. The tray app watches the panel
+process and turns live view off when it goes away, however it exits. The panel notices when the tray app goes away and
+offers to start it again.
+
+The layout is done in code (`UpdateLayoutMode`). In a wide landscape window the live view sits on the left, as tall as
+the window allows, with the settings cards in one or more columns on the right. In a narrow or portrait window the live
+view is on top, pinned while there's room for the settings to scroll underneath, otherwise scrolling along with them.
+The cards are spread over as many columns as fit, shortest column first.
+
+Visual Studio's C++ XAML integration comes with its WinUI workload, which the Build Tools don't have. The project
+hooks the two XAML compiler passes in itself (see the end of `CanonOldEosCameraPanel.vcxproj`), so it builds with
+the Build Tools and plain MSBuild.
 
 ## Media source (CanonOldEosCameraSource.dll)
 
@@ -106,6 +130,7 @@ That matters because apps like Windows Camera remember the camera by its ID.
 ## Build and install
 
 `build.ps1` finds Visual Studio 2022 with vswhere and builds Release x64 with CMake and Ninja into
-`out\build-Release`. `install.ps1` runs elevated. It copies the binaries to `C:\Program Files\Canon Old EOS Camera Driver`,
+`out\build-Release`. It then fetches the control panel's NuGet packages into `out\packages` (once), builds the panel
+with MSBuild and copies it to `out\build-Release\panel` without the build leftovers. `install.ps1` runs elevated. It copies the binaries and the panel folder to `C:\Program Files\Canon Old EOS Camera Driver`,
 because LocalService can't read your user profile. It also registers the DLL in HKLM and adds the tray app to
 HKCU Run.

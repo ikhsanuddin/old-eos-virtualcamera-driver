@@ -12,7 +12,7 @@ I wanted to use my old 550D as a webcam, and Canon's EOS Webcam Utility never ke
 this is my own version: a small tray app that talks to the camera over USB, and a virtual camera that Windows treats
 like any other webcam.
 
-![The control panel, with live view off](docs/images/control-panel.png)
+![The control panel with the 550D connected. The lens cap is on, so the live view is black](docs/images/control-panel.png)
 
 ## Contents
 
@@ -30,7 +30,7 @@ like any other webcam.
 ### Video
 
 - Live video from the camera's live view, up to 1920x1080 at 30 fps.
-- Live view only runs while an app is actually using the webcam.
+- Live view only runs while an app is actually using the webcam, or while the control panel is open.
 - The webcam comes and goes with the camera. After a replug it's back in under a second.
 
 ### Photos and flash
@@ -65,13 +65,31 @@ auto ISO went up to 6400.
 ![Windows Camera using the 550D, lens cap on](docs/images/windows-camera.png)
 
 The control panel has everything else the camera reports: picture style, metering, drive mode, ALO, image quality and
-so on. Right-click the tray icon and pick "Open control panel".
+so on.
+
+### Control panel
+
+Click the tray icon, or right-click it and pick "Open control panel".
+
+- Live view, with buttons to take a photo, autofocus, step the focus nearer or farther, magnify 5x or 10x to check
+  focus, and pop up the flash. Clicking the picture runs autofocus too.
+- The camera's settings, grouped into exposure, color, focus and drive, and camera info. Whatever the mode dial
+  doesn't allow is grayed out.
+- Zoom, pan, tilt, brightness, contrast and saturation for the webcam picture.
+- It's a WinUI 3 app, so it follows the Windows light or dark mode. It also fits itself to the window: live view and
+  settings side by side when the window is wide (with more columns of settings on an ultrawide screen), live view on
+  top when it's narrow or in portrait.
+- It runs as its own process, only while it's open. The tray app stays small (about 20 MB idle, under 50 MB with
+  live view running), and the panel's WinUI runtime (around 135 MB) goes away when you close it.
+
+<img src="docs/images/control-panel-narrow.png" alt="The control panel in a narrow window, in light mode" width="300">
 
 ### Tested on
 
 - Canon EOS 550D on a dummy battery.
 - Windows 11 build 26300.
 - Windows Camera, plus WinRT, DirectShow and Media Foundation test clients.
+- The control panel on 3440x1440 and 2560x1440 screens at 100% scaling, in light and dark mode.
 
 ## Install
 
@@ -79,7 +97,8 @@ so on. Right-click the tray icon and pick "Open control panel".
 
 - Windows 11 22H2 or later (for `MFCreateVirtualCamera`).
 - Only to build it yourself: Visual Studio 2022 or its Build Tools, with the C++ workload and the Windows SDK
-  10.0.26100.
+  10.0.26100. The first build downloads the NuGet packages the control panel needs (Windows App SDK and C++/WinRT,
+  about 550 MB unpacked, into `out\packages`), so it needs an internet connection.
 
 ### With the installer
 
@@ -96,6 +115,10 @@ The installer isn't code-signed, so SmartScreen may warn about it. Click "More i
 .\install.ps1               # or install the build directly, from an elevated PowerShell
 ```
 
+The tray app, the media source and the test tools build with CMake. The control panel builds with MSBuild from
+`src\panel\CanonOldEosCameraPanel.vcxproj` and ends up in `out\build-Release\panel`. It works with the Build Tools
+alone; the Visual Studio WinUI workload isn't needed.
+
 `install.ps1 -Uninstall` removes a direct install. `build.ps1` also takes `-Config Debug`, `-Clean` and
 `-VsRoot <path>`, and `install.ps1` takes `-Config` and `-NoStart`. The installer script is
 `installer\CanonOldEosCamera.iss`.
@@ -104,6 +127,8 @@ The installer isn't code-signed, so SmartScreen may warn about it. Click "More i
 
 - The app and the media source go to `C:\Program Files\Canon Old EOS Camera Driver`. The DLL can't live in your
   user profile, because Frame Server loads it as LocalService.
+- The control panel goes to the `panel` folder in there. It brings its own copy of the Windows App SDK runtime (about
+  57 MB), so nothing else gets installed and other apps' runtimes aren't touched.
 - The media source is registered in HKLM.
 - Logs go to `C:\ProgramData\Canon Old EOS Camera Driver\logs`, and they stay there after an uninstall.
 - The tray app is added to your startup apps.
@@ -167,6 +192,8 @@ flowchart LR
     src -. "control and photo requests" .-> app
     src --> fs["Frame Server"]
     fs --> apps["Windows Camera, Teams,<br/>Zoom, OBS, browsers"]
+    app -. "settings and live view" .-> panel["CanonOldEosCameraPanel.exe<br/>(control panel, WinUI 3)"]
+    panel -- "commands" --> app
 ```
 
 **`CanonOldEosCamera.exe`** speaks Canon's PTP extensions through the WPD driver Windows already loads for the camera,
@@ -181,6 +208,11 @@ has a video stream and a separate photo stream. It answers the standard camera p
 The app runs in your desktop session and the DLL runs in session 0 under Frame Server, so they talk through shared
 memory and events in the `Global\` namespace (`Global\CanonOldEosCamera.*`).
 
+**`CanonOldEosCameraPanel.exe`** is the control panel, a WinUI 3 app written in C++/WinRT. It's unpackaged and
+self-contained, and it only runs while its window is open. The tray app publishes the camera's settings and the live
+view into shared memory in the `Local\` namespace, and the panel sends its commands back with `WM_COPYDATA`. Keeping it
+in its own process means the tray app doesn't carry the WinUI runtime around all day.
+
 More detail:
 
 - [docs/architecture.md](docs/architecture.md): the design and the odd corners of Frame Server.
@@ -191,6 +223,10 @@ More detail:
 - `tools/vcamtest` opens the webcam like any app would. It measures the frame rate, dumps the controls and can set a
   few (`--set-iris`, `--set-brightness`).
 - `tools/ptptest` talks to the camera directly over PTP.
+- `tools/panelsim` stands in for the tray app with made-up camera settings and a test picture, so the control panel
+  can be worked on without a camera. Close the tray app first, start `panelsim`, then open the panel.
+  `--state nocamera` (or `ready`, `connecting`, `error`) shows the other states and `--image photo.jpg` uses a
+  picture of your own. The panel itself takes `--theme light` or `--theme dark` to check both looks.
 - `tools/scripts` has the PowerShell scripts I used for testing:
 
 | Script | What it does |

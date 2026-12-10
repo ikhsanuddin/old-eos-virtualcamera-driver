@@ -4,11 +4,12 @@
 #include <commctrl.h>
 #include <objbase.h>
 #include <gdiplus.h>
+#include <shlwapi.h>
 #include <memory>
 #include <string>
 
 #include "CameraService.h"
-#include "ControlPanel.h"
+#include "PanelHost.h"
 #include "../common/Ids.h"
 #include "../common/Log.h"
 
@@ -19,6 +20,7 @@ namespace
     constexpr UINT WM_TRAY = WM_APP + 1;
     constexpr UINT WM_SERVICE = WM_APP + 2;
     constexpr UINT WM_SHOWPANEL = WM_APP + 3;
+    constexpr UINT WM_PANELEXIT = WM_APP + 4;
     constexpr UINT kTrayId = 1;
 
     enum : UINT { IdOpen = 1, IdAutostart, IdLogs, IdExit };
@@ -28,10 +30,9 @@ namespace
     {
         HWND hwnd = nullptr;
         CameraService service;
-        std::unique_ptr<ControlPanel> panel;
+        std::unique_ptr<PanelHost> panel;
         UINT taskbarCreated = 0;
         HICON icons[IconCount]{};
-        HICON bigIcon = nullptr;
         int iconState = -1;
         ipc::CameraState lastState = ipc::CameraState::NoCamera;
         std::wstring tip;
@@ -39,31 +40,79 @@ namespace
     };
     App* g_app = nullptr;
 
-    HICON DrawIcon(int size, Gdiplus::Color dot)
+    // The app icon frame closest to size, straight from the .ico resource (its frames are PNG).
+    std::unique_ptr<Gdiplus::Bitmap> LoadAppIcon(HINSTANCE instance, int size)
+    {
+        HRSRC dirRes = FindResourceW(instance, MAKEINTRESOURCEW(1), RT_GROUP_ICON);
+        void* dir = dirRes ? LockResource(LoadResource(instance, dirRes)) : nullptr;
+        int id = dir ? LookupIconIdFromDirectoryEx(static_cast<PBYTE>(dir), TRUE, size, size, LR_DEFAULTCOLOR) : 0;
+        HRSRC iconRes = id ? FindResourceW(instance, MAKEINTRESOURCEW(id), RT_ICON) : nullptr;
+        const BYTE* data = iconRes ? static_cast<const BYTE*>(LockResource(LoadResource(instance, iconRes))) : nullptr;
+        if (!data)
+            return nullptr;
+        IStream* stream = SHCreateMemStream(data, SizeofResource(instance, iconRes));
+        if (!stream)
+            return nullptr;
+        auto bmp = std::make_unique<Gdiplus::Bitmap>(stream);
+        stream->Release();
+        return bmp->GetLastStatus() == Gdiplus::Ok ? std::move(bmp) : nullptr;
+    }
+
+    // Tray icon: the app icon, greyed out when there's no camera, with a status dot in the corner.
+    HICON DrawIcon(HINSTANCE instance, int size, bool grey, Gdiplus::Color dot)
     {
         using namespace Gdiplus;
         Bitmap bmp(size, size, PixelFormat32bppARGB);
         Graphics g(&bmp);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
+        g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+        g.SetPixelOffsetMode(PixelOffsetModeHighQuality);
         g.Clear(Color(0, 0, 0, 0));
-        const REAL u = size / 32.0f;
-        SolidBrush body(Color(255, 46, 50, 58));
-        Pen edge(Color(255, 210, 214, 222), 1.6f * u);
-        g.FillRectangle(&body, 11 * u, 5 * u, 10 * u, 5 * u);
-        g.FillRectangle(&body, 2 * u, 9 * u, 28 * u, 18 * u);
-        g.DrawRectangle(&edge, 2 * u, 9 * u, 28 * u, 18 * u);
-        SolidBrush lens(Color(255, 20, 22, 26));
-        g.FillEllipse(&lens, 9 * u, 11 * u, 14 * u, 14 * u);
-        g.DrawEllipse(&edge, 9 * u, 11 * u, 14 * u, 14 * u);
-        SolidBrush glass(Color(255, 90, 110, 140));
-        g.FillEllipse(&glass, 13 * u, 15 * u, 6 * u, 6 * u);
-        SolidBrush status(dot);
-        Pen ring(Color(255, 255, 255, 255), 1.4f * u);
-        g.FillEllipse(&status, 21 * u, 19 * u, 10 * u, 10 * u);
-        g.DrawEllipse(&ring, 21 * u, 19 * u, 10 * u, 10 * u);
+        if (auto src = LoadAppIcon(instance, size))
+        {
+            ImageAttributes attrs;
+            ColorMatrix greyMatrix = { {
+                { 0.30f, 0.30f, 0.30f, 0, 0 },
+                { 0.59f, 0.59f, 0.59f, 0, 0 },
+                { 0.11f, 0.11f, 0.11f, 0, 0 },
+                { 0, 0, 0, 0.75f, 0 },
+                { 0, 0, 0, 0, 1 },
+            } };
+            if (grey)
+                attrs.SetColorMatrix(&greyMatrix);
+            g.DrawImage(src.get(), Rect(0, 0, size, size), 0, 0, static_cast<INT>(src->GetWidth()),
+                static_cast<INT>(src->GetHeight()), UnitPixel, grey ? &attrs : nullptr);
+        }
+        if (dot.GetA())
+        {
+            const REAL d = size * 0.46f;
+            const REAL x = size - d - 0.5f, y = size - d - 0.5f;
+            SolidBrush fill(dot);
+            Pen ring(Color(255, 255, 255, 255), size / 16.0f * 1.3f);
+            g.FillEllipse(&fill, x, y, d, d);
+            g.DrawEllipse(&ring, x, y, d, d);
+        }
         HICON icon = nullptr;
         bmp.GetHICON(&icon);
         return icon;
+    }
+
+    // Win32 popup menus are light-only unless the process opts in. uxtheme exports the switch by ordinal only
+    // (135 SetPreferredAppMode, 136 FlushMenuThemes, both since Windows 10 1903); with "allow dark" the tray menu
+    // follows the system's app mode. If the ordinals are ever gone, the menu just stays light.
+    void AllowDarkMenus()
+    {
+        HMODULE ux = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        if (!ux)
+            return;
+        using SetPreferredAppModeFn = int(WINAPI*)(int);
+        using FlushMenuThemesFn = void(WINAPI*)();
+        auto setMode = reinterpret_cast<SetPreferredAppModeFn>(GetProcAddress(ux, MAKEINTRESOURCEA(135)));
+        auto flush = reinterpret_cast<FlushMenuThemesFn>(GetProcAddress(ux, MAKEINTRESOURCEA(136)));
+        if (setMode)
+            setMode(1); // AllowDark
+        if (flush)
+            flush();
     }
 
     std::wstring ExePath()
@@ -157,7 +206,7 @@ namespace
             Balloon(L"Camera disconnected", L"The webcam was removed. It comes back when you reconnect the camera.");
         g_app->lastState = s.state;
         if (g_app->panel)
-            g_app->panel->Refresh();
+            g_app->panel->Publish();
     }
 
     void ShowMenu()
@@ -178,10 +227,13 @@ namespace
         DestroyMenu(menu);
         switch (cmd)
         {
-        case IdOpen: g_app->panel->Show(); break;
+        case IdOpen: g_app->panel->Open(); break;
         case IdAutostart: SetAutostart(!AutostartEnabled()); break;
         case IdLogs: ShellExecuteW(nullptr, L"open", logging::LogDirectory().c_str(), nullptr, nullptr, SW_SHOWNORMAL); break;
-        case IdExit: DestroyWindow(g_app->hwnd); break;
+        case IdExit:
+            g_app->panel->Close();
+            DestroyWindow(g_app->hwnd);
+            break;
         default: break;
         }
     }
@@ -210,7 +262,7 @@ namespace
             case WM_LBUTTONUP:
             case NIN_SELECT:
             case NIN_KEYSELECT:
-                g_app->panel->Show();
+                g_app->panel->Open();
                 break;
             case WM_CONTEXTMENU:
             case WM_RBUTTONUP:
@@ -222,11 +274,27 @@ namespace
             OnServiceChanged();
             return 0;
         case WM_SHOWPANEL:
-            g_app->panel->Show();
+            g_app->panel->Open();
             return 0;
+        case WM_PANELEXIT:
+            g_app->panel->OnPanelExited();
+            return 0;
+        case WM_COPYDATA:
+            return g_app->panel->OnCopyData(reinterpret_cast<const COPYDATASTRUCT*>(lp)) ? TRUE : FALSE;
+        case WM_TIMER:
+            if (wp == PanelHost::kPreviewTimer)
+                g_app->panel->PumpPreview();
+            return 0;
+        case WM_SETTINGCHANGE:
+            if (lp && lstrcmpiW(reinterpret_cast<const wchar_t*>(lp), L"ImmersiveColorSet") == 0)
+                AllowDarkMenus();
+            break;
         case WM_ENDSESSION:
             if (wp)
+            {
+                g_app->panel->Close();
                 StopService();
+            }
             return 0;
         case WM_DESTROY:
         {
@@ -245,7 +313,7 @@ namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR cmdLine, int)
 {
-    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     logging::Init(L"app");
     std::wstring args = cmdLine ? cmdLine : L"";
     bool background = args.find(L"--background") != std::wstring::npos;
@@ -262,8 +330,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR cmdLine, int)
     }
 
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-    INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_BAR_CLASSES | ICC_STANDARD_CLASSES | ICC_WIN95_CLASSES };
+    INITCOMMONCONTROLSEX icc{ sizeof(icc), ICC_STANDARD_CLASSES };
     InitCommonControlsEx(&icc);
+    AllowDarkMenus();
     Gdiplus::GdiplusStartupInput gsi;
     ULONG_PTR gdiplusToken = 0;
     Gdiplus::GdiplusStartup(&gdiplusToken, &gsi, nullptr);
@@ -271,24 +340,24 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR cmdLine, int)
     App app;
     g_app = &app;
     int smallSize = GetSystemMetrics(SM_CXSMICON);
-    app.icons[IconNoCamera] = DrawIcon(smallSize, Gdiplus::Color(255, 140, 140, 140));
-    app.icons[IconReady] = DrawIcon(smallSize, Gdiplus::Color(255, 60, 140, 240));
-    app.icons[IconStreaming] = DrawIcon(smallSize, Gdiplus::Color(255, 40, 200, 90));
-    app.icons[IconError] = DrawIcon(smallSize, Gdiplus::Color(255, 240, 150, 40));
-    app.bigIcon = DrawIcon(GetSystemMetrics(SM_CXICON), Gdiplus::Color(255, 40, 200, 90));
+    app.icons[IconNoCamera] = DrawIcon(instance, smallSize, true, Gdiplus::Color(0, 0, 0, 0));
+    app.icons[IconReady] = DrawIcon(instance, smallSize, false, Gdiplus::Color(0, 0, 0, 0));
+    app.icons[IconStreaming] = DrawIcon(instance, smallSize, false, Gdiplus::Color(255, 40, 190, 90));
+    app.icons[IconError] = DrawIcon(instance, smallSize, false, Gdiplus::Color(255, 240, 140, 30));
     app.taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 
     WNDCLASSEXW wc{ sizeof(wc) };
     wc.lpfnWndProc = MainProc;
     wc.hInstance = instance;
     wc.lpszClassName = kMainWindowClass;
-    wc.hIcon = app.bigIcon;
+    wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
     RegisterClassExW(&wc);
     app.hwnd = CreateWindowExW(0, kMainWindowClass, kAppName, WS_OVERLAPPED, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
     if (!app.hwnd)
         return 1;
 
-    app.panel = std::make_unique<ControlPanel>(app.service);
+    app.panel = std::make_unique<PanelHost>(app.service);
+    app.panel->Init(app.hwnd, WM_PANELEXIT);
     app.tip = L"Canon Old EOS Camera Driver: no camera";
     app.iconState = IconNoCamera;
     TrayUpdate(true);
@@ -300,21 +369,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR cmdLine, int)
         return 1;
     }
     if (!background)
-    {
-        app.panel->Show();
-        if (HWND p = app.panel->Window())
-        {
-            SendMessageW(p, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(app.bigIcon));
-            SendMessageW(p, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(app.icons[IconStreaming]));
-        }
-    }
+        app.panel->Open();
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0)
     {
-        HWND panel = app.panel ? app.panel->Window() : nullptr;
-        if (panel && IsDialogMessageW(panel, &msg))
-            continue;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
@@ -324,8 +383,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR cmdLine, int)
     for (HICON i : app.icons)
         if (i)
             DestroyIcon(i);
-    if (app.bigIcon)
-        DestroyIcon(app.bigIcon);
     Gdiplus::GdiplusShutdown(gdiplusToken);
     CoUninitialize();
     LOG(L"App: exit");

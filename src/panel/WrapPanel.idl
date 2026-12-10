@@ -1,0 +1,9 @@
+namespace EosPanel
+{
+    // Lays its children out left to right and starts a new line when the next one doesn't fit.
+    [default_interface]
+    runtimeclass WrapPanel : Microsoft.UI.Xaml.Controls.Panel
+    {
+        WrapPanel();
+    }
+}
