@@ -1,7 +1,8 @@
 # old-eos-virtualcamera-driver
 
 Turns an older Canon EOS DSLR into an ordinary Windows 11 webcam. No Canon software needed. Built on a Canon EOS 550D
-(Rebel T2i / Kiss X4).
+(Rebel T2i / Kiss X4), but it picks up any Canon camera Windows sees over USB, so other EOS bodies from the same era
+(such as the 1100D) might work. None of those is tested yet.
 
 Plug the camera in and it shows up under its own name (for example "Canon EOS 550D") in Windows Camera, Teams, Zoom,
 OBS and the browser. Unplug it and it's gone. The camera's own controls come along too, so the photo button in
@@ -18,6 +19,7 @@ like any other webcam.
 - [Features](#features)
 - [Install](#install)
 - [Usage](#usage)
+- [Linux and macOS](#linux-and-macos)
 - [Troubleshooting](#troubleshooting)
 - [How it works](#how-it-works)
 - [Test tools](#test-tools)
@@ -56,14 +58,18 @@ The usual Windows camera controls change settings on the camera itself:
 | Zoom, pan, tilt | Digital crop of the live view |
 | Brightness, contrast, saturation | Done in software |
 
+In Windows Camera they show up as the pro controls on the left: flash, timer, zoom, white balance, focus, ISO, shutter
+speed and exposure compensation. The screenshot was taken with the lens cap on, which is why the preview is black and
+auto ISO went up to 6400.
+
+![Windows Camera using the 550D, lens cap on](docs/images/windows-camera.png)
+
 The control panel has everything else the camera reports: picture style, metering, drive mode, ALO, image quality and
 so on. Right-click the tray icon and pick "Open control panel".
 
 ### Tested on
 
 - Canon EOS 550D on a dummy battery.
-- The code doesn't look for a 550D: it picks up any Canon camera Windows sees over USB and talks generic Canon EOS
-  PTP. Other EOS bodies from the same era (such as the 1100D) might work, but none is tested yet.
 - Windows 11 build 26300.
 - Windows Camera, plus WinRT, DirectShow and Media Foundation test clients.
 
@@ -96,8 +102,8 @@ The installer isn't code-signed, so SmartScreen may warn about it. Click "More i
 
 ### What gets installed
 
-- The app and the media source go to `C:\Program Files\Canon Old EOS Camera Driver`. The DLL can't live in your user profile,
-  because Frame Server loads it as LocalService.
+- The app and the media source go to `C:\Program Files\Canon Old EOS Camera Driver`. The DLL can't live in your
+  user profile, because Frame Server loads it as LocalService.
 - The media source is registered in HKLM.
 - Logs go to `C:\ProgramData\Canon Old EOS Camera Driver\logs`, and they stay there after an uninstall.
 - The tray app is added to your startup apps.
@@ -113,6 +119,17 @@ The installer isn't code-signed, so SmartScreen may warn about it. Click "More i
 For full control, put the mode dial on P, Tv, Av or M. Aperture only changes in Av or M, and shutter speed only in Tv
 or M. The mode dial decides that, not the software.
 
+## Linux and macOS
+
+The app itself is Windows-only. On Linux and macOS you can still use the camera as a plain webcam with existing
+tools, without camera controls or the real-shutter photo button:
+
+- [docs/linux.md](docs/linux.md): gphoto2, ffmpeg and v4l2loopback, with a script that waits for the camera and a
+  systemd service to start it at login.
+- [docs/macos.md](docs/macos.md): gphoto2 and ffmpeg into OBS, which shows up in apps as "OBS Virtual Camera".
+
+Neither has been tested on real hardware yet.
+
 ## Troubleshooting
 
 **Windows Camera hangs on its splash screen.** It's probably trying to reopen the last camera it used. For me that was
@@ -127,11 +144,13 @@ that's the card, the mode dial or the battery. `app.log` has the exact reason.
 
 ### Logs
 
-Logs are in `C:\ProgramData\Canon Old EOS Camera Driver\logs`: `app.log` for the tray app and `source.log` for the media source.
+Logs are in `C:\ProgramData\Canon Old EOS Camera Driver\logs`: `app.log` for the tray app and `source.log` for the
+media source.
 
 ### Debug switches
 
-Both are DWORD values set to 1 under `HKLM\SOFTWARE\Canon Old EOS Camera Driver`. Restart the FrameServer service afterwards.
+Both are DWORD values set to 1 under `HKLM\SOFTWARE\Canon Old EOS Camera Driver`. Restart the FrameServer service
+afterwards.
 
 | Value | Effect |
 |---|---|
@@ -155,8 +174,8 @@ so there's no driver to install. It handles live view, properties, events and ca
 connected it registers a virtual camera with `MFCreateVirtualCamera`, decodes live view frames into shared memory and
 acts on control and photo requests.
 
-**`CanonOldEosCameraSource.dll`** is the media source that Windows' Frame Server loads for that virtual camera. It has a video
-stream and a separate photo stream. It answers the standard camera properties (the old `VideoProcAmp` /
+**`CanonOldEosCameraSource.dll`** is the media source that Windows' Frame Server loads for that virtual camera. It
+has a video stream and a separate photo stream. It answers the standard camera properties (the old `VideoProcAmp` /
 `CameraControl` sets and the newer extended camera controls) by passing them to the app.
 
 The app runs in your desktop session and the DLL runs in session 0 under Frame Server, so they talk through shared

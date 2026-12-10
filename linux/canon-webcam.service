@@ -1,0 +1,12 @@
+# systemd user service that keeps linux/start-webcam.sh running while you're logged in.
+# Install: see "Start it at login" in docs/linux.md.
+[Unit]
+Description=Canon EOS camera as a webcam (gphoto2 + v4l2loopback)
+
+[Service]
+ExecStart=%h/.local/bin/canon-webcam.sh /dev/video10
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
