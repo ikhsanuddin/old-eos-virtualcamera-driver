@@ -1,0 +1,12 @@
+# build output
+out/
+build/
+.vs/
+*.user
+
+# output of the test scripts
+tools/scripts/*.jpg
+tools/scripts/*.png
+tools/scripts/settings.dat.bak-*
+
+*.log
