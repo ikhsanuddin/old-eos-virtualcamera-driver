@@ -1,0 +1,103 @@
+# Builds everything (tray app, virtual camera, control panel, test tools and the installer) on every push and pull
+# request, then runs the control panel against panelsim. Pushing a tag like v0.3.0 also puts the installer on a draft
+# release, ready for release notes.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    name: Build and test
+    # Pinned to the image with Visual Studio 2022 (toolset v143), the same as a local build. windows-latest has
+    # moved on to Visual Studio 2026.
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the installer version against the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: powershell
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $match = Select-String -Path installer\CanonOldEosCamera.iss -Pattern '^#define AppVersion "(.+)"'
+          $version = $match.Matches[0].Groups[1].Value
+          if ("v$version" -ne $env:TAG) { throw "The tag is $env:TAG but the installer says $version. Update AppVersion first." }
+
+      - name: Cache the control panel's NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out/packages
+          key: panel-packages-${{ hashFiles('src/panel/packages.config') }}
+
+      - name: Build
+        shell: powershell
+        run: .\build.ps1 -Installer
+
+      - name: Smoke test the control panel
+        shell: powershell
+        run: .\tools\scripts\panel-smoke.ps1 -Screenshot out\smoke\control-panel.png
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer
+          path: out/installer/*.exe
+          if-no-files-found: error
+
+      - name: Upload the panel screenshot
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: control-panel-screenshot
+          path: out/smoke/control-panel.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+  release:
+    name: Draft release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+          path: dist
+
+      - name: Put the installer on a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          file=$(ls *.exe)
+          sha=$(sha256sum "$file" | cut -d' ' -f1)
+          echo "$file  $sha"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # A release written by hand keeps its own installer and checksum.
+            if gh release view "$TAG" --json assets -q '.assets[].name' | grep -q '\.exe$'; then
+              echo "Release $TAG already has an installer, leaving it alone."
+            else
+              gh release upload "$TAG" "$file"
+            fi
+          else
+            printf 'Built by CI from %s. Write the release notes, then publish.\n\nSHA-256 of the installer: `%s`\n' "$TAG" "$sha" > notes.md
+            gh release create "$TAG" "$file" --draft --verify-tag --title "$TAG" --notes-file notes.md
+          fi

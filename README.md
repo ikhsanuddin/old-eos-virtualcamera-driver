@@ -1,5 +1,7 @@
 # old-eos-virtualcamera-driver
 
+[![CI](https://github.com/ikhsanuddin/old-eos-virtualcamera-driver/actions/workflows/ci.yml/badge.svg)](https://github.com/ikhsanuddin/old-eos-virtualcamera-driver/actions/workflows/ci.yml)
+
 Turns an older Canon EOS DSLR into an ordinary Windows 11 webcam. No Canon software needed. Built on a Canon EOS 550D
 (Rebel T2i / Kiss X4), but it picks up any Canon camera Windows sees over USB, so other EOS bodies from the same era
 (such as the 1100D) might work. None of those is tested yet.
@@ -123,6 +125,16 @@ alone; the Visual Studio WinUI workload isn't needed.
 `-VsRoot <path>`, and `install.ps1` takes `-Config` and `-NoStart`. The installer script is
 `installer\CanonOldEosCamera.iss`.
 
+### CI and releases
+
+GitHub Actions builds everything on each push and pull request, on the `windows-2022` image (Visual Studio 2022, as
+above). It then runs `tools\scripts\panel-smoke.ps1`, which opens the control panel against `panelsim`, presses a
+button and checks the picture shows up. The installer and a screenshot of the panel are kept as build artifacts.
+
+To release, bump `AppVersion` in `installer\CanonOldEosCamera.iss`, commit, then push a tag such as `v0.3.0`. CI
+checks that the tag and `AppVersion` match, builds the installer and puts it on a draft release with its SHA-256.
+Write the notes there and publish. A release that already has an installer is left as it is.
+
 ### What gets installed
 
 - The app and the media source go to `C:\Program Files\Canon Old EOS Camera Driver`. The DLL can't live in your
@@ -239,6 +251,7 @@ More detail:
 | `wincam-uia.ps1` | Inspects and drives Windows Camera through UI Automation |
 | `plm.ps1` | Stops Windows suspending the Windows Camera app, for testing |
 | `keep-display.ps1` | Keeps the display on for a while |
+| `panel-smoke.ps1` | Opens the built control panel against `panelsim` and checks it connects, takes commands and draws the picture. CI runs it too |
 
 ## Disclaimer
 

@@ -47,7 +47,8 @@ the Build Tools and plain MSBuild.
 A Media Foundation custom media source: an in-proc COM server registered in HKLM. Frame Server loads it (svchost,
 LocalService), and so do the camera monitor and some client apps. The structure follows smourier/VCamSample (MIT):
 an `IMFActivate` creates the `MediaSource` (`IMFMediaSourceEx`, `IMFGetService`, `IKsControl`,
-`IMFSampleAllocatorControl`), which owns the streams. It's written with WRL and WIL.
+`IMFSampleAllocatorControl`), which owns the streams. It's written with WRL, plus a few WIL-style error macros of its
+own in `Common.h`.
 
 Stream 0 is the video: NV12 from 640x360 up to 1920x1080, plus YUY2 and RGB32 at a couple of sizes, all at 30 fps.
 Frames come from shared memory. Without a frame it draws a placeholder card with the app's status text. Stream 1 is

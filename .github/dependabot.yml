@@ -1,0 +1,11 @@
+# Keeps the pinned GitHub Actions up to date. The control panel's NuGet packages are updated by hand, since the
+# Windows App SDK packages have to move together.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

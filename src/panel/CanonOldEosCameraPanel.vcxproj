@@ -166,13 +166,13 @@
       </ClCompile>
     </ItemGroup>
   </Target>
-  <!-- The MSIX PRI targets want the compiled XAML (.xbf) handed to them through this target. Visual Studio defines it
-       for C++ projects; this is the same as the one the WinUI package ships for .NET. -->
   <!-- The title bar icon (ms-appx:///Assets/AppIcon.png resolves to the exe's folder for an unpackaged app). -->
   <Target Name="PanelCopyAssets" AfterTargets="Build">
     <Copy SourceFiles="$(RepoRoot)assets\icon\msix\Square44x44Logo.targetsize-256_altform-unplated.png"
           DestinationFiles="$(OutDir)Assets\AppIcon.png" SkipUnchangedFiles="true" />
   </Target>
+  <!-- The MSIX PRI targets want the compiled XAML (.xbf) handed to them through this target. Visual Studio defines it
+       for C++ projects; this is the same as the one the WinUI package ships for .NET. -->
   <Target Name="AddProcessedXamlFilesToCopyLocal" Condition="'$(AppxPackage)' != 'true'" DependsOnTargets="ContentFilesProjectOutputGroup;Prep_ComputeProcessXamlFiles">
     <ItemGroup>
       <_ProcessedXamlFilesToCopyLocal Include="@(GeneratedXamlSrc->'%(FullPath)')" />

@@ -320,6 +320,7 @@ int wmain(int argc, wchar_t** argv)
     Unlock();
     PublishSnapshot();
     wprintf(L"Publishing. Open the panel now; Ctrl+C to stop.\n");
+    fflush(stdout);
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0)
