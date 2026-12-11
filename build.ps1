@@ -62,6 +62,11 @@ if ($code -ne 0) { throw "Control panel build failed ($code)" }
 $panelOut = Join-Path $build 'panel'
 robocopy (Join-Path $panelBuild 'bin') $panelOut /MIR /NJH /NJS /NFL /NDL /NP /XF *.pdb *.ilk *.lib *.exp *.winmd | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Copying the control panel failed ($LASTEXITCODE)" }
+# The Windows App SDK runtime in the panel folder comes under Microsoft's license, so its terms travel with it.
+$wasdk = $packageList.packages.package | Where-Object { $_.id -eq 'Microsoft.WindowsAppSDK' }
+$wasdkDir = Join-Path $packages "$($wasdk.id).$($wasdk.version)"
+Copy-Item (Join-Path $wasdkDir 'license.txt') (Join-Path $panelOut 'WindowsAppSDK-LICENSE.txt')
+Copy-Item (Join-Path $wasdkDir 'NOTICE.txt') (Join-Path $panelOut 'WindowsAppSDK-NOTICE.txt')
 Write-Host "Build OK: $build"
 
 if ($Installer) {

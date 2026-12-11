@@ -25,6 +25,7 @@ like any other webcam.
 - [Troubleshooting](#troubleshooting)
 - [How it works](#how-it-works)
 - [Test tools](#test-tools)
+- [License](#license)
 - [Disclaimer](#disclaimer)
 
 ## Features
@@ -252,6 +253,14 @@ More detail:
 | `plm.ps1` | Stops Windows suspending the Windows Camera app, for testing |
 | `keep-display.ps1` | Keeps the display on for a while |
 | `panel-smoke.ps1` | Opens the built control panel against `panelsim` and checks it connects, takes commands and draws the picture. CI runs it too |
+
+## License
+
+MIT, see [LICENSE](LICENSE). The installer puts a copy next to the app as `LICENSE.txt`.
+
+The control panel ships with Microsoft's Windows App SDK runtime, which isn't covered by the MIT license. Its own
+license and third-party notices go in the `panel` folder as `WindowsAppSDK-LICENSE.txt` and
+`WindowsAppSDK-NOTICE.txt`.
 
 ## Disclaimer
 

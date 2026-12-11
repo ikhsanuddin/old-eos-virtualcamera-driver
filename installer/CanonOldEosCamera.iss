@@ -49,6 +49,7 @@ Source: "{#BuildDir}\panel\*"; DestDir: "{app}\panel"; Flags: ignoreversion recu
 Source: "{#BuildDir}\vcamtest.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\ptptest.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Dirs]
 ; Logs stay after uninstall.
